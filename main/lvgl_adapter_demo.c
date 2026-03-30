@@ -19,6 +19,21 @@
 #define LCD_PARAM_BITS          8
 #define LCD_DRAW_BUFFER_HEIGHT  40
 
+/* Set to 1 to rotate the screen 90 degrees clockwise, or 0 to keep the default orientation. */
+#define LCD_ENABLE_ROTATE_90    1
+
+#if LCD_ENABLE_ROTATE_90
+#define LCD_ROTATION            ESP_LV_ADAPTER_ROTATE_90
+#define LCD_SWAP_XY             true
+#define LCD_MIRROR_X            true
+#define LCD_MIRROR_Y            false
+#else
+#define LCD_ROTATION            ESP_LV_ADAPTER_ROTATE_0
+#define LCD_SWAP_XY             false
+#define LCD_MIRROR_X            false
+#define LCD_MIRROR_Y            false
+#endif
+
 #define LCD_PIN_NUM_SCLK        GPIO_NUM_3
 #define LCD_PIN_NUM_MOSI        GPIO_NUM_5
 #define LCD_PIN_NUM_DC          GPIO_NUM_6
@@ -73,6 +88,8 @@ static void lcd_init(esp_lcd_panel_handle_t *panel_handle, esp_lcd_panel_io_hand
 
     ESP_ERROR_CHECK(esp_lcd_panel_reset(*panel_handle));
     ESP_ERROR_CHECK(esp_lcd_panel_init(*panel_handle));
+    ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(*panel_handle, LCD_SWAP_XY));
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(*panel_handle, LCD_MIRROR_X, LCD_MIRROR_Y));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(*panel_handle, true));
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(*panel_handle, true));
     ESP_ERROR_CHECK(gpio_set_level(LCD_PIN_NUM_BK_LIGHT, LCD_BK_LIGHT_ON_LEVEL));
@@ -93,7 +110,7 @@ void app_main(void)
 
     esp_lv_adapter_display_config_t display_config =
         ESP_LV_ADAPTER_DISPLAY_SPI_WITHOUT_PSRAM_DEFAULT_CONFIG(
-            panel_handle, io_handle, LCD_H_RES, LCD_V_RES, ESP_LV_ADAPTER_ROTATE_0);
+            panel_handle, io_handle, LCD_H_RES, LCD_V_RES, LCD_ROTATION);
     display_config.profile.buffer_height = LCD_DRAW_BUFFER_HEIGHT;
 
     lv_display_t *display = esp_lv_adapter_register_display(&display_config);
