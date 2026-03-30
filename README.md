@@ -27,10 +27,10 @@
 等待补充其他组件信息
 
 ## 目标
-- [ ] 添加组件 `espressif/esp_lvgl_adapter`
-- [ ] 驱动屏幕
+- [x] 添加组件 `espressif/esp_lvgl_adapter`
+- [x] 驱动屏幕
 - [ ] 驱动触摸
-- [ ] 移植LVGL
+- [x] 移植LVGL
 - [ ] 优化LVGL帧数
 
 ## 其他优化
