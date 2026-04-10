@@ -10,13 +10,13 @@
 #define TOUCH_I2C_HOST          I2C_NUM_0
 #define LCD_H_RES               240
 #define LCD_V_RES               320
-#define LCD_PIXEL_CLOCK_HZ      (20 * 1000 * 1000)
+#define LCD_PIXEL_CLOCK_HZ      (80 * 1000 * 1000)
 #define LCD_CMD_BITS            8
 #define LCD_PARAM_BITS          8
-#define LCD_DRAW_BUFFER_HEIGHT  40
+#define LCD_DRAW_BUFFER_HEIGHT  320
 
 /* Set to 1 to rotate the screen 90 degrees clockwise, or 0 to keep the default orientation. */
-#define LCD_ENABLE_ROTATE_90    0
+#define LCD_ENABLE_ROTATE_90    1
 
 #if LCD_ENABLE_ROTATE_90
 #define LCD_ROTATION            ESP_LV_ADAPTER_ROTATE_90
