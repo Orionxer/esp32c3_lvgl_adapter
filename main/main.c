@@ -8,7 +8,7 @@
 
 #include "lvgl_adapter_init.h"
 
-#include "beken_ui.h"
+#include "watch_ui.h"
 
 static const char *TAG = "main";
 
@@ -51,8 +51,12 @@ void app_main(void)
     lv_demo_widgets();
 #endif
 #else
-    // 初始化 Beken LVGL UI Designer
-    beken_ui_init();
+    // 初始化日期
+    init_watch_day(30);
+    // 初始化时间
+    init_watch_time(10, 35, 30);
+    // 初始化表盘
+    watch_ui_init();
 #endif
     esp_lv_adapter_unlock();
 

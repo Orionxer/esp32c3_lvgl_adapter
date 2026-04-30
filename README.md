@@ -26,15 +26,29 @@
 - LVGL v9.x
 等待补充其他组件信息
 
+## 快速开始
+### 克隆仓库
+
+### 激活环境
+```sh
+source ~/.espressif/tools/activate_idf_v5.5.3.sh
+```
+
+### 编译烧录监控
+```sh
+idf.py build && idf.py -b 3000000 flash && idf.py monitor
+```
+
 ## 目标
 - [x] 添加组件 `espressif/esp_lvgl_adapter`
 - [x] 驱动屏幕
 - [x] 驱动触摸
 - [x] 移植LVGL
-- [ ] 优化LVGL帧数
+- [x] 优化LVGL帧数
 - [ ] 旋转90度的时候，画面撕裂较严重，且能看到明显的刷新痕迹（刷新方向为对角线）
 
 ## 其他优化
+- [x] 劳力士表盘
 - [ ] 播放gif动画，[官方例程](https://wiki.lckfb.com/zh-hans/szpi-esp32c3/beginner/comprehensive-routines.html#_17-2-1-%E5%BC%80%E6%9C%BAlogo%E5%88%B6%E4%BD%9C)
 - [ ] 圆弧进度条
 - [ ] 播放MP4

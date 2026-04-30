@@ -16,7 +16,7 @@
 #define LCD_DRAW_BUFFER_HEIGHT  320
 
 /* Set to 1 to rotate the screen 90 degrees clockwise, or 0 to keep the default orientation. */
-#define LCD_ENABLE_ROTATE_90    1
+#define LCD_ENABLE_ROTATE_90    0
 
 #if LCD_ENABLE_ROTATE_90
 #define LCD_ROTATION            ESP_LV_ADAPTER_ROTATE_90
