@@ -54,7 +54,7 @@ idf.py build && idf.py -b 3000000 flash && idf.py monitor
 - [x] 劳力士表盘(切换分支)
 - [ ] 播放gif动画，[官方例程](https://wiki.lckfb.com/zh-hans/szpi-esp32c3/beginner/comprehensive-routines.html#_17-2-1-%E5%BC%80%E6%9C%BAlogo%E5%88%B6%E4%BD%9C)
 - [ ] 圆弧进度条
-- [ ] 音乐播放器(切换分支)
+- [x] 音乐播放器(切换分支) music_player
 - [ ] 播放MP4(切换分支)
   
 

@@ -11,6 +11,7 @@ extern "C" {
 #define PLAYER_AUDIO_SAMPLE_RATE 16000U
 #define PLAYER_AUDIO_CHANNELS    1U
 #define PLAYER_AUDIO_SAMPLE_SIZE 2U
+#define PLAYER_AUDIO_I2S_CHANNELS 2U
 
 bool player_audio_init(void);
 bool player_audio_load(const char *path);

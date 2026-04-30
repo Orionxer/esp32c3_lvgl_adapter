@@ -25,9 +25,10 @@
 #define PLAYER_AUDIO_I2S_DIN       GPIO_NUM_7
 #define PLAYER_AUDIO_PA_CTRL       GPIO_NUM_13
 #define PLAYER_AUDIO_MCLK_MULTIPLE 384
-#define PLAYER_AUDIO_READ_SIZE     2048
+#define PLAYER_AUDIO_READ_SIZE     4096
+#define PLAYER_AUDIO_STEREO_BUF_SIZE (PLAYER_AUDIO_READ_SIZE * PLAYER_AUDIO_I2S_CHANNELS / PLAYER_AUDIO_CHANNELS)
 #define PLAYER_AUDIO_TASK_STACK    4096
-#define PLAYER_AUDIO_TASK_PRIO     5
+#define PLAYER_AUDIO_TASK_PRIO     7
 #define PLAYER_AUDIO_SPIFFS_BASE   "/spiffs"
 
 typedef struct {
@@ -56,7 +57,6 @@ static esp_err_t init_i2s(void);
 static esp_err_t init_codec(void);
 static void audio_task(void *arg);
 static void close_file_locked(void);
-static void apply_volume(int16_t *samples, size_t sample_count, uint8_t volume);
 
 bool player_audio_init(void)
 {
@@ -265,12 +265,14 @@ static esp_err_t mount_spiffs(void)
 static esp_err_t init_i2s(void)
 {
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(PLAYER_AUDIO_I2S_NUM, I2S_ROLE_MASTER);
+    chan_cfg.dma_desc_num = 12;
+    chan_cfg.dma_frame_num = 480;
     chan_cfg.auto_clear = true;
     ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &g_audio.tx_handle, NULL), TAG, "Create I2S TX channel failed");
 
     i2s_std_config_t std_cfg = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(PLAYER_AUDIO_SAMPLE_RATE),
-        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
+        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
             .mclk = PLAYER_AUDIO_I2S_MCLK,
             .bclk = PLAYER_AUDIO_I2S_BCLK,
@@ -285,7 +287,7 @@ static esp_err_t init_i2s(void)
         },
     };
     std_cfg.clk_cfg.mclk_multiple = PLAYER_AUDIO_MCLK_MULTIPLE;
-    std_cfg.slot_cfg.slot_mask = I2S_STD_SLOT_LEFT;
+    std_cfg.slot_cfg.slot_mask = I2S_STD_SLOT_BOTH;
 
     ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(g_audio.tx_handle, &std_cfg), TAG, "Init I2S std mode failed");
     ESP_RETURN_ON_ERROR(i2s_channel_enable(g_audio.tx_handle), TAG, "Enable I2S TX failed");
@@ -346,9 +348,10 @@ static esp_err_t init_codec(void)
 
     esp_codec_dev_sample_info_t sample_cfg = {
         .bits_per_sample = I2S_DATA_BIT_WIDTH_16BIT,
-        .channel = PLAYER_AUDIO_CHANNELS,
-        .channel_mask = 0x01,
+        .channel = PLAYER_AUDIO_I2S_CHANNELS,
+        .channel_mask = 0x03,
         .sample_rate = PLAYER_AUDIO_SAMPLE_RATE,
+        .mclk_multiple = PLAYER_AUDIO_MCLK_MULTIPLE,
     };
     int ret = esp_codec_dev_open(g_audio.codec_handle, &sample_cfg);
     ESP_RETURN_ON_FALSE(ret == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "Open codec device failed: %d", ret);
@@ -362,9 +365,12 @@ static void audio_task(void *arg)
 {
     (void)arg;
 
-    int16_t *buffer = malloc(PLAYER_AUDIO_READ_SIZE);
-    if(buffer == NULL) {
+    int16_t *mono_buf = malloc(PLAYER_AUDIO_READ_SIZE);
+    int16_t *stereo_buf = malloc(PLAYER_AUDIO_STEREO_BUF_SIZE);
+    if(mono_buf == NULL || stereo_buf == NULL) {
         ESP_LOGE(TAG, "No memory for audio buffer");
+        free(mono_buf);
+        free(stereo_buf);
         vTaskDelete(NULL);
         return;
     }
@@ -377,10 +383,8 @@ static void audio_task(void *arg)
             continue;
         }
 
-        size_t read_size = fread(buffer, 1, PLAYER_AUDIO_READ_SIZE, g_audio.file);
+        size_t read_size = fread(mono_buf, 1, PLAYER_AUDIO_READ_SIZE, g_audio.file);
         read_size -= read_size % PLAYER_AUDIO_SAMPLE_SIZE;
-        uint8_t volume = g_audio.volume;
-
         if(read_size == 0) {
             g_audio.playing = false;
             xSemaphoreGive(g_audio.lock);
@@ -393,8 +397,13 @@ static void audio_task(void *arg)
         }
         xSemaphoreGive(g_audio.lock);
 
-        apply_volume(buffer, read_size / PLAYER_AUDIO_SAMPLE_SIZE, volume);
-        int ret = esp_codec_dev_write(g_audio.codec_handle, buffer, (int)read_size);
+        size_t sample_count = read_size / PLAYER_AUDIO_SAMPLE_SIZE;
+        for(size_t i = 0; i < sample_count; i++) {
+            stereo_buf[i * 2] = mono_buf[i];
+            stereo_buf[i * 2 + 1] = mono_buf[i];
+        }
+
+        int ret = esp_codec_dev_write(g_audio.codec_handle, stereo_buf, (int)(sample_count * PLAYER_AUDIO_SAMPLE_SIZE * PLAYER_AUDIO_I2S_CHANNELS));
         if(ret != ESP_CODEC_DEV_OK) {
             ESP_LOGW(TAG, "Write audio failed: %d", ret);
             vTaskDelay(pdMS_TO_TICKS(20));
@@ -411,15 +420,4 @@ static void close_file_locked(void)
     g_audio.data_size = 0;
     g_audio.position = 0;
     g_audio.playing = false;
-}
-
-static void apply_volume(int16_t *samples, size_t sample_count, uint8_t volume)
-{
-    if(volume >= 100) {
-        return;
-    }
-
-    for(size_t i = 0; i < sample_count; i++) {
-        samples[i] = (int16_t)(((int32_t)samples[i] * volume) / 100);
-    }
 }
