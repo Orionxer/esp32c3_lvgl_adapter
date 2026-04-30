@@ -28,6 +28,9 @@
 
 ## 快速开始
 ### 克隆仓库
+```sh
+git clone https://github.com/Orionxer/esp32c3_lvgl_adapter
+```
 
 ### 激活环境
 ```sh
@@ -48,10 +51,11 @@ idf.py build && idf.py -b 3000000 flash && idf.py monitor
 - [ ] 旋转90度的时候，画面撕裂较严重，且能看到明显的刷新痕迹（刷新方向为对角线）
 
 ## 其他优化
-- [x] 劳力士表盘
+- [x] 劳力士表盘(切换分支)
 - [ ] 播放gif动画，[官方例程](https://wiki.lckfb.com/zh-hans/szpi-esp32c3/beginner/comprehensive-routines.html#_17-2-1-%E5%BC%80%E6%9C%BAlogo%E5%88%B6%E4%BD%9C)
 - [ ] 圆弧进度条
-- [ ] 播放MP4
+- [ ] 音乐播放器(切换分支)
+- [ ] 播放MP4(切换分支)
   
 
 ## 参考链接
