@@ -1,27 +1,23 @@
 #include "player_ui.h"
+#include "player_audio.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#define INITIAL_PROGRESS_SEC 1
+#define INITIAL_PROGRESS_SEC 0
 #define INITIAL_VOLUME       62
-#define SONG_COUNT           8
+#define SONG_COUNT           2
 
 typedef struct {
     const char *title;
     const char *artist;
+    const char *path;
     uint16_t duration_sec;
 } song_t;
 
-static const song_t g_songs[SONG_COUNT] = {
-    { "Midnight City", "M83", 226 },
-    { "Blinding Lights", "The Weeknd", 200 },
-    { "Bad Guy", "Billie Eilish", 194 },
-    { "Levitating", "Dua Lipa", 203 },
-    { "Shape of You", "Ed Sheeran", 234 },
-    { "Flowers", "Miley Cyrus", 200 },
-    { "Stay", "The Kid LAROI", 141 },
-    { "Anti-Hero", "Taylor Swift", 201 },
+static song_t g_songs[SONG_COUNT] = {
+    { "Egales", "Life In The Fast Lane", "/spiffs/Egales.pcm", 78 },
+    { "Hotel", "Guitar Solo", "/spiffs/Hotel.pcm", 141 },
 };
 
 typedef struct {
@@ -60,6 +56,7 @@ static void create_left_panel(lv_obj_t *parent);
 static void create_player_panel(lv_obj_t *parent);
 static void create_volume_popup(void);
 static void close_volume_popup(void);
+static void load_current_song(bool autoplay);
 static void update_song_view(void);
 static void update_song_selection(void);
 static void update_progress_view(uint16_t progress_sec, bool update_slider);
@@ -86,6 +83,9 @@ void player_ui_init(void)
 
     create_left_panel(g_player_ui.screen);
     create_player_panel(g_player_ui.screen);
+    player_audio_init();
+    player_audio_set_volume(g_player_ui.volume);
+    load_current_song(g_player_ui.playing);
     update_song_view();
 
     g_player_ui.progress_timer = lv_timer_create(progress_timer_cb, 1000, NULL);
@@ -299,6 +299,20 @@ static void close_volume_popup(void)
     }
 }
 
+static void load_current_song(bool autoplay)
+{
+    const song_t *song = &g_songs[g_player_ui.current_song];
+
+    g_player_ui.progress_sec = 0;
+    if(player_audio_load(song->path)) {
+        uint32_t duration = player_audio_get_duration();
+        if(duration > 0 && duration < UINT16_MAX) {
+            g_songs[g_player_ui.current_song].duration_sec = (uint16_t)duration;
+        }
+        player_audio_set_playing(autoplay);
+    }
+}
+
 static void update_song_view(void)
 {
     const song_t *song = &g_songs[g_player_ui.current_song];
@@ -367,15 +381,15 @@ static void progress_timer_cb(lv_timer_t *timer)
 {
     (void)timer;
 
-    if(!g_player_ui.playing || g_player_ui.seeking) {
+    if(g_player_ui.seeking) {
         return;
     }
 
-    g_player_ui.progress_sec++;
-    if(g_player_ui.progress_sec > g_songs[g_player_ui.current_song].duration_sec) {
-        g_player_ui.progress_sec = 0;
+    g_player_ui.playing = player_audio_is_playing();
+    if(g_player_ui.play_label != NULL) {
+        lv_label_set_text(g_player_ui.play_label, g_player_ui.playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     }
-
+    g_player_ui.progress_sec = (uint16_t)player_audio_get_position();
     update_progress_view(g_player_ui.progress_sec, true);
 }
 
@@ -388,8 +402,8 @@ static void song_event_cb(lv_event_t *event)
     }
 
     g_player_ui.current_song = song_index;
-    g_player_ui.progress_sec = 0;
     g_player_ui.playing = true;
+    load_current_song(true);
     lv_label_set_text(g_player_ui.play_label, LV_SYMBOL_PAUSE);
     update_song_view();
 }
@@ -409,6 +423,7 @@ static void progress_slider_event_cb(lv_event_t *event)
     else if(code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         g_player_ui.progress_sec = value;
         g_player_ui.seeking = false;
+        player_audio_seek(g_player_ui.progress_sec);
         update_progress_view(g_player_ui.progress_sec, true);
     }
 }
@@ -418,6 +433,7 @@ static void play_event_cb(lv_event_t *event)
     (void)event;
 
     g_player_ui.playing = !g_player_ui.playing;
+    player_audio_set_playing(g_player_ui.playing);
     lv_label_set_text(g_player_ui.play_label, g_player_ui.playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 }
 
@@ -432,7 +448,7 @@ static void prev_event_cb(lv_event_t *event)
         g_player_ui.current_song--;
     }
 
-    g_player_ui.progress_sec = 0;
+    load_current_song(g_player_ui.playing);
     update_song_view();
 }
 
@@ -441,7 +457,7 @@ static void next_event_cb(lv_event_t *event)
     (void)event;
 
     g_player_ui.current_song = (g_player_ui.current_song + 1) % SONG_COUNT;
-    g_player_ui.progress_sec = 0;
+    load_current_song(g_player_ui.playing);
     update_song_view();
 }
 
@@ -464,5 +480,6 @@ static void volume_slider_event_cb(lv_event_t *event)
     lv_obj_t *slider = lv_event_get_target_obj(event);
 
     g_player_ui.volume = (uint8_t)lv_slider_get_value(slider);
+    player_audio_set_volume(g_player_ui.volume);
     update_volume_label();
 }

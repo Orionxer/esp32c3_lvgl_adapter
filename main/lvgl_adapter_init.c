@@ -9,6 +9,7 @@
 #include "lvgl_adapter_init.h"
 
 static const char *TAG = "lvgl_adapter_init";
+static i2c_master_bus_handle_t g_i2c_bus_handle;
 
 static void lcd_backlight_init(void)
 {
@@ -72,13 +73,12 @@ static esp_lcd_touch_handle_t touch_init(void)
         .glitch_ignore_cnt = 7,
         .flags.enable_internal_pullup = true,
     };
-    i2c_master_bus_handle_t i2c_bus_handle = NULL;
-    ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_config, &i2c_bus_handle));
-    ESP_ERROR_CHECK(i2c_master_probe(i2c_bus_handle, TOUCH_I2C_ADDRESS, 1000));
+    ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_config, &g_i2c_bus_handle));
+    ESP_ERROR_CHECK(i2c_master_probe(g_i2c_bus_handle, TOUCH_I2C_ADDRESS, 1000));
 
     const esp_lcd_panel_io_i2c_config_t io_config = ESP_LCD_TOUCH_IO_I2C_FT5x06_CONFIG();
     esp_lcd_panel_io_handle_t tp_io_handle = NULL;
-    ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c(i2c_bus_handle, &io_config, &tp_io_handle));
+    ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c(g_i2c_bus_handle, &io_config, &tp_io_handle));
 
     const esp_lcd_touch_config_t touch_config = {
         .x_max = TOUCH_X_MAX,
@@ -130,4 +130,9 @@ lv_display_t *lvgl_adapter_init_display(void)
     ESP_ERROR_CHECK(esp_lv_adapter_start());
 
     return display;
+}
+
+i2c_master_bus_handle_t lvgl_adapter_get_i2c_bus(void)
+{
+    return g_i2c_bus_handle;
 }

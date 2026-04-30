@@ -56,3 +56,4 @@
 #define LCD_BK_LIGHT_OFF_LEVEL  1
 
 lv_display_t *lvgl_adapter_init_display(void);
+i2c_master_bus_handle_t lvgl_adapter_get_i2c_bus(void);
